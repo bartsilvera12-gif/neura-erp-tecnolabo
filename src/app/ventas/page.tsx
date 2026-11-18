@@ -368,6 +368,7 @@ export default function VentasPage() {
             <thead>
               <tr className="bg-slate-50 text-slate-600 text-sm font-semibold">
                 <th className="py-3 pr-4 font-medium">Número</th>
+                <th className="py-3 pr-4 font-medium">N° Factura</th>
                 <th className="py-3 pr-4 font-medium">Productos</th>
                 <th className="hidden py-3 pr-4 text-center font-medium lg:table-cell">Ítems</th>
                 <th className="py-3 pr-4 font-medium text-right hidden lg:table-cell">Cant. total</th>
@@ -383,7 +384,7 @@ export default function VentasPage() {
             <tbody>
               {filtradas.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-gray-400">
+                  <td colSpan={12} className="py-12 text-center text-gray-400">
                     {todas.length === 0
                       ? "No hay ventas registradas"
                       : "Ninguna venta coincide con los filtros"}
@@ -403,14 +404,7 @@ export default function VentasPage() {
                     >
                       <td className="py-4 pr-4 font-mono text-xs text-gray-500 align-middle">
                         <div className="flex items-center gap-1.5">
-                          {numeroFiscal(v) ? (
-                            <span className="flex flex-col leading-tight">
-                              <span className="font-semibold text-slate-700">{numeroFiscal(v)}</span>
-                              <span className="text-[10px] text-slate-400">{v.numero_control}</span>
-                            </span>
-                          ) : (
-                            <span>{v.numero_control}</span>
-                          )}
+                          <span>{v.numero_control}</span>
                           {isAnulada && (
                             <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700 no-underline">
                               Anulada
@@ -427,6 +421,9 @@ export default function VentasPage() {
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="py-4 pr-4 font-mono text-xs font-semibold text-slate-700 align-middle whitespace-nowrap">
+                        {numeroFiscal(v) ?? <span className="font-normal text-slate-400">—</span>}
                       </td>
                       <td className="py-4 pr-4 align-middle">
                         <ResumenProductos v={v} />
