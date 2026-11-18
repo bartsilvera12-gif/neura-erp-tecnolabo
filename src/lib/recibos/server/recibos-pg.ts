@@ -40,6 +40,24 @@ async function siguienteNumero(sb: AppSupabaseClient, empresaId: string): Promis
   return `REC-${String(next).padStart(6, "0")}`;
 }
 
+/** Número real de factura de una venta (si ya fue facturada); si no, el código interno de la venta. */
+async function referenciaFactura(
+  sb: AppSupabaseClient,
+  empresaId: string,
+  ventaId: string | null,
+  fallback: string
+): Promise<string> {
+  if (!ventaId) return fallback;
+  const { data } = await sb
+    .from("facturas")
+    .select("numero_factura")
+    .eq("empresa_id", empresaId)
+    .eq("venta_id", ventaId)
+    .maybeSingle();
+  const n = (data as unknown as { numero_factura?: string | null } | null)?.numero_factura;
+  return n ? String(n) : fallback;
+}
+
 async function nombreYDoc(
   sb: AppSupabaseClient,
   empresaId: string,
@@ -120,7 +138,7 @@ export async function crearOReusarRecibo(
       metodo_pago: metodo,
       entidad_bancaria_id: (det.entidad_bancaria_id as string) || null,
       referencia: (det.referencia as string) || null,
-      concepto: `Pago de venta contado ${String(v.numero_control ?? "")}`.trim(),
+      concepto: `Pago de venta contado ${await referenciaFactura(sb, empresaId, ventaId, String(v.numero_control ?? ""))}`.trim(),
       observaciones: input.observaciones ?? null,
     });
   }
@@ -163,6 +181,7 @@ export async function crearOReusarRecibo(
       saldo = Number(cta.saldo) || 0;
       moneda = (cta.moneda as string) === "USD" ? "USD" : "PYG";
     }
+    numeroVenta = await referenciaFactura(sb, empresaId, cob.venta_id ? String(cob.venta_id) : null, numeroVenta);
     const concepto = saldo <= 0.001
       ? `Cancelación de cuenta ${numeroVenta}`.trim()
       : `Pago parcial de cuenta ${numeroVenta}`.trim();

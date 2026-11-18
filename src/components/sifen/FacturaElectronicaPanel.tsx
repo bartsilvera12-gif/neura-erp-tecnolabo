@@ -581,7 +581,7 @@ export function FacturaElectronicaPanel({
                   documento que se le entrega al cliente: imprimir la pagina web no
                   sirve, hay que abrir este PDF.
                 */}
-                {stStr === "aprobado" ? (
+                {stStr === "aprobado" || stStr === "cancelado" || facturaComercial.estado === "Anulado" ? (
                   <a
                     href={`/api/facturas/${facturaId}/sifen/kude`}
                     target="_blank"
@@ -589,7 +589,7 @@ export function FacturaElectronicaPanel({
                     className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#C7202A] text-white text-sm font-semibold shadow-sm hover:bg-[#A81B23]"
                     title="Abrir el KuDE (representación gráfica del documento electrónico) para imprimir o guardar"
                   >
-                    Imprimir factura (KuDE)
+                    {stStr === "cancelado" || facturaComercial.estado === "Anulado" ? "Ver factura anulada (KuDE)" : "Imprimir factura (KuDE)"}
                   </a>
                 ) : null}
                 {stStr === "rechazado" && puedeGenerarXml ? (

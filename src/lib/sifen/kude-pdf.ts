@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CLIENTE_COLORES, CLIENTE_LOGO_URL } from "@/lib/branding/cliente";
-import { PDFDocument, StandardFonts, rgb, type PDFImage, type PDFPage, type PDFFont, type RGB } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFImage, type PDFPage, type PDFFont, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
 import type { KudeItemRow, KudeParsedFromXml } from "./parse-kude-from-signed-xml";
 
@@ -35,6 +35,8 @@ export type BuildKudePdfInput = {
    * los datos salen del mismo rDE firmado; solo cambia el rótulo).
    */
   tipoDocumentoLabel?: string;
+  /** Si es true se dibuja la marca de agua "ANULADA" (factura cancelada). */
+  anulada?: boolean;
 };
 
 const A4_W = 595.28;
@@ -787,6 +789,21 @@ export async function buildKudePdfBuffer(input: BuildKudePdfInput): Promise<Buff
     font,
     color: GRAY,
   });
+
+  if (input.anulada) {
+    // Marca de agua en todas las páginas: el documento sigue siendo legible pero queda claro que está anulado.
+    for (const p of pdfDoc.getPages()) {
+      p.drawText("ANULADA", {
+        x: 110,
+        y: 300,
+        size: 110,
+        font: fontBold,
+        color: rgb(0.86, 0.15, 0.15),
+        opacity: 0.22,
+        rotate: degrees(40),
+      });
+    }
+  }
 
   return Buffer.from(await pdfDoc.save());
 }

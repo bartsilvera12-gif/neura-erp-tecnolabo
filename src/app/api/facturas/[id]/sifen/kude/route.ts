@@ -41,7 +41,7 @@ export async function GET(
 
     const { data: fac, error: errFac } = await supabase
       .from("facturas")
-      .select("id, numero_factura")
+      .select("id, numero_factura, estado")
       .eq("id", fid)
       .eq("empresa_id", auth.empresa_id)
       .maybeSingle();
@@ -69,9 +69,11 @@ export async function GET(
       });
     }
 
-    if (String(feRow.estado_sifen) !== "aprobado") {
+    const estadoSifen = String(feRow.estado_sifen);
+    const anulada = estadoSifen === "cancelado" || String(fac.estado ?? "") === "Anulado";
+    if (estadoSifen !== "aprobado" && !anulada) {
       return NextResponse.json(
-        errorResponse("El KuDE solo está disponible con SIFEN en estado «aprobado»."),
+        errorResponse("El KuDE solo está disponible con SIFEN en estado «aprobado» o con la factura anulada."),
         { status: 403 }
       );
     }
@@ -140,6 +142,7 @@ export async function GET(
         dProtAut,
         qrUrl,
         branding,
+        anulada,
       });
     } catch (e) {
       const m = e instanceof Error ? e.message : "Error al generar PDF";

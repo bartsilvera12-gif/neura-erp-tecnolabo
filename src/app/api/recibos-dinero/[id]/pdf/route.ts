@@ -38,6 +38,45 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
   if (rq.error || !rq.data) return new NextResponse("Recibo no encontrado", { status: 404 });
   const r = rq.data as Record<string, unknown>;
 
+  // Número real de la factura que se cobra (no el código interno VTA-). Solo lectura: no se modifica el recibo guardado.
+  let ventaId = r.venta_id ? String(r.venta_id) : "";
+  let numeroVenta = "";
+  if (r.cuenta_por_cobrar_id) {
+    const cq = await ctx.supabase
+      .from("cuentas_por_cobrar")
+      .select("venta_id, numero_venta")
+      .eq("empresa_id", ctx.auth.empresa_id)
+      .eq("id", String(r.cuenta_por_cobrar_id))
+      .maybeSingle();
+    const c = (cq.data ?? {}) as Record<string, unknown>;
+    if (!ventaId && c.venta_id) ventaId = String(c.venta_id);
+    numeroVenta = c.numero_venta ? String(c.numero_venta) : "";
+  }
+  let numeroFactura = "";
+  if (ventaId) {
+    const fq = await ctx.supabase
+      .from("facturas")
+      .select("numero_factura")
+      .eq("empresa_id", ctx.auth.empresa_id)
+      .eq("venta_id", ventaId)
+      .maybeSingle();
+    const f = (fq.data ?? {}) as Record<string, unknown>;
+    numeroFactura = f.numero_factura ? String(f.numero_factura) : "";
+    if (!numeroVenta) {
+      const vq = await ctx.supabase
+        .from("ventas")
+        .select("numero_control")
+        .eq("empresa_id", ctx.auth.empresa_id)
+        .eq("id", ventaId)
+        .maybeSingle();
+      numeroVenta = String(((vq.data ?? {}) as Record<string, unknown>).numero_control ?? "");
+    }
+  }
+  let concepto = r.concepto ? String(r.concepto) : "";
+  if (numeroFactura && numeroVenta && concepto.includes(numeroVenta)) {
+    concepto = concepto.split(numeroVenta).join(numeroFactura);
+  }
+
   const moneda = String(r.moneda ?? "PYG");
   const metodo = METODO_LBL[String(r.metodo_pago ?? "")] ?? (r.metodo_pago ?? "—");
   const anulado = r.anulado === true || r.anulado_at != null;
@@ -106,7 +145,8 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
   </div>
 
   <div class="det">
-    ${r.concepto ? `<div><b>Concepto:</b> ${esc(r.concepto)}</div>` : ""}
+    ${numeroFactura ? `<div><b>Factura N°:</b> ${esc(numeroFactura)}</div>` : ""}
+    ${concepto ? `<div><b>Concepto:</b> ${esc(concepto)}</div>` : ""}
     <div><b>Método de pago:</b> ${esc(metodo)}</div>
     ${r.referencia ? `<div><b>Referencia:</b> ${esc(r.referencia)}</div>` : ""}
     ${r.observaciones ? `<div><b>Observaciones:</b> ${esc(r.observaciones)}</div>` : ""}
