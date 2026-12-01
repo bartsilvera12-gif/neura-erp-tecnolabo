@@ -792,15 +792,33 @@ export async function buildKudePdfBuffer(input: BuildKudePdfInput): Promise<Buff
 
   if (input.anulada) {
     // Marca de agua en todas las páginas: el documento sigue siendo legible pero queda claro que está anulado.
+    // Centrada en la hoja y con tamaño que entra en el ancho (antes se salía de la página y tapaba el formato).
+    const wmText = "ANULADA";
+    const wmSize = 84;
+    const wmW = fontBold.widthOfTextAtSize(wmText, wmSize);
+    const wmH = fontBold.heightAtSize(wmSize, { descender: false });
+    const ang = (40 * Math.PI) / 180;
+    // El texto rota alrededor de su origen (esquina inferior izquierda): se compensa para que el centro quede en el medio de la hoja.
+    const dx = wmW / 2;
+    const dy = wmH / 2;
+    const wmX = A4_W / 2 - (dx * Math.cos(ang) - dy * Math.sin(ang));
+    const wmY = A4_H / 2 - (dx * Math.sin(ang) + dy * Math.cos(ang));
     for (const p of pdfDoc.getPages()) {
-      p.drawText("ANULADA", {
-        x: 110,
-        y: 300,
-        size: 110,
+      p.drawText(wmText, {
+        x: wmX,
+        y: wmY,
+        size: wmSize,
         font: fontBold,
         color: rgb(0.86, 0.15, 0.15),
-        opacity: 0.22,
+        opacity: 0.18,
         rotate: degrees(40),
+      });
+      p.drawText("FACTURA ANULADA", {
+        x: A4_W - margin - fontBold.widthOfTextAtSize("FACTURA ANULADA", 11) - 8,
+        y: A4_H - margin + 4,
+        size: 11,
+        font: fontBold,
+        color: rgb(0.86, 0.15, 0.15),
       });
     }
   }
