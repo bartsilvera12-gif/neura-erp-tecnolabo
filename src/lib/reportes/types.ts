@@ -141,6 +141,10 @@ export interface ItemVendidoRow {
 export interface VentasReporte {
   mes: string;
   totalVendido: number;
+  totalContado: number;
+  totalCredito: number;
+  cantidadContado: number;
+  cantidadCredito: number;
   cantidadVentas: number;
   cantidadItems: number;     // líneas vendidas
   ticketPromedio: number;

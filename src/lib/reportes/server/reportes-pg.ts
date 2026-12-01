@@ -316,8 +316,12 @@ export async function getReporteVentas(
   const args = [empresaId, b.start, b.end];
 
   // Totales de cabecera.
-  const totQ = p.query<{ ventas: number; total: number }>(
-    `SELECT count(*)::int AS ventas, COALESCE(SUM(total),0)::float8 AS total
+  const totQ = p.query<{ ventas: number; total: number; contado: number; credito: number; ventas_contado: number; ventas_credito: number }>(
+    `SELECT count(*)::int AS ventas, COALESCE(SUM(total),0)::float8 AS total,
+            COALESCE(SUM(total) FILTER (WHERE upper(COALESCE(v.tipo_venta,''))='CONTADO'),0)::float8 AS contado,
+            COALESCE(SUM(total) FILTER (WHERE upper(COALESCE(v.tipo_venta,''))='CREDITO'),0)::float8 AS credito,
+            (count(*) FILTER (WHERE upper(COALESCE(v.tipo_venta,''))='CONTADO'))::int AS ventas_contado,
+            (count(*) FILTER (WHERE upper(COALESCE(v.tipo_venta,''))='CREDITO'))::int AS ventas_credito
        FROM ${tV} v WHERE ${perV}`, args);
   // Ítems / unidades.
   const itemsTotQ = p.query<{ items: number; unidades: number }>(
@@ -368,6 +372,10 @@ export async function getReporteVentas(
   return {
     mes: b.mes,
     totalVendido,
+    totalContado: num(tot.rows[0]?.contado),
+    totalCredito: num(tot.rows[0]?.credito),
+    cantidadContado: num(tot.rows[0]?.ventas_contado),
+    cantidadCredito: num(tot.rows[0]?.ventas_credito),
     cantidadVentas,
     cantidadItems: num(itemsTot.rows[0]?.items),
     ticketPromedio: cantidadVentas > 0 ? totalVendido / cantidadVentas : 0,

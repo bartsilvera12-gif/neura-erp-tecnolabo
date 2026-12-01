@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
       { concepto: "Reporte", valor: "Ventas" },
       { concepto: "Mes", valor: mes },
       { concepto: "Total vendido", valor: r.totalVendido },
+      { concepto: "Total ventas al contado", valor: r.totalContado },
+      { concepto: "Total ventas a crédito", valor: r.totalCredito },
       { concepto: "Cantidad de ventas", valor: r.cantidadVentas },
       { concepto: "Cantidad de ítems (líneas)", valor: r.cantidadItems },
       { concepto: "Ticket promedio", valor: Math.round(r.ticketPromedio) },

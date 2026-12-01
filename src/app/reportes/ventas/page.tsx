@@ -63,8 +63,13 @@ export default function VentasReportePage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <StatCard compact label="Total vendido" value={formatGs(data.totalVendido)} accent />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <StatCard compact label="Total general" value={formatGs(data.totalVendido)} hint={`${data.cantidadVentas} ventas`} accent />
+            <StatCard compact label="Total ventas al contado" value={formatGs(data.totalContado)} hint={`${data.cantidadContado} ventas`} />
+            <StatCard compact label="Total ventas a crédito" value={formatGs(data.totalCredito)} hint={`${data.cantidadCredito} ventas`} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard compact label="Ventas" value={String(data.cantidadVentas)} hint={`${data.cantidadItems} ítems / líneas`} />
             <StatCard compact label="Ticket promedio" value={formatGs(data.ticketPromedio)} hint="por venta" />
             <StatCard compact label="Unidades vendidas" value={String(data.unidadesVendidas)} />
