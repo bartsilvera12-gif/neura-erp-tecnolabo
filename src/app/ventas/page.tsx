@@ -151,26 +151,6 @@ export default function VentasPage() {
     }
   }
 
-  /** KuDE de una venta anulada: busca su factura y abre el PDF en otra pestaña. */
-  async function verKudeAnulada(ventaId: string) {
-    setFacturaBusy(ventaId);
-    setRemisionError(null);
-    const win = window.open("", "_blank");
-    try {
-      const res = await fetchWithSupabaseSession(`/api/ventas/${ventaId}/factura-electronica`, { cache: "no-store" });
-      const j = await res.json();
-      if (!res.ok || !j.success) throw new Error(j.error ?? "No se encontró la factura de esta venta.");
-      const url = `/api/facturas/${j.data.factura_id}/sifen/kude`;
-      if (win) win.location.href = url;
-      else window.open(url, "_blank");
-    } catch (e) {
-      win?.close();
-      setRemisionError(e instanceof Error ? e.message : "No se pudo abrir el KuDE.");
-    } finally {
-      setFacturaBusy(null);
-    }
-  }
-
   async function abrirRemision(ventaId: string) {
     setRemisionBusy(ventaId);
     setRemisionError(null);
@@ -512,15 +492,15 @@ export default function VentasPage() {
                             </button>
                           )}
                           {isAnulada && (
-                            <button
-                              type="button"
-                              onClick={() => void verKudeAnulada(v.id)}
-                              disabled={facturaBusy === v.id}
-                              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 no-underline transition-colors hover:bg-slate-100 disabled:opacity-50"
+                            <a
+                              href={`/api/ventas/${v.id}/kude`}
+                              target="_blank"
+                              rel="noopener"
+                              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 no-underline transition-colors hover:bg-slate-100"
                               title="Abrir el KuDE (PDF) de la factura anulada"
                             >
-                              {facturaBusy === v.id ? "Abriendo…" : "Ver factura anulada (KuDE)"}
-                            </button>
+                              Ver factura anulada (KuDE)
+                            </a>
                           )}
                           {!isAnulada && facturacionModo === "autoimpresor" && (
                             <a
