@@ -491,7 +491,15 @@ export default function VentasPage() {
                               {facturaBusy === v.id ? "Generando…" : "Factura"}
                             </button>
                           )}
-                          {isAnulada && (
+                          {isAnulada && !numeroFiscal(v) && (
+                            <span
+                              className="inline-flex items-center rounded-md px-2 py-1.5 text-xs text-slate-500 no-underline"
+                              title="Esta venta se anuló antes de emitir factura, por eso no tiene KuDE"
+                            >
+                              Anulada sin factura emitida
+                            </span>
+                          )}
+                          {isAnulada && numeroFiscal(v) && (
                             <a
                               href={`/api/ventas/${v.id}/kude`}
                               target="_blank"
