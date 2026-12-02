@@ -28,8 +28,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if ((q.rowCount ?? 0) === 0) {
       return NextResponse.json(errorResponse("Esta venta no tiene factura emitida."), { status: 404 });
     }
-    const url = new URL(`/api/facturas/${String(q.rows[0].id)}/sifen/kude`, request.url);
-    return NextResponse.redirect(url, 307);
+    // Redirección relativa: detrás del proxy request.url trae el host interno (0.0.0.0:3000).
+    return new NextResponse(null, {
+      status: 307,
+      headers: { Location: `/api/facturas/${String(q.rows[0].id)}/sifen/kude` },
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "No se pudo abrir el KuDE.";
     return NextResponse.json(errorResponse(msg), { status: 500 });
