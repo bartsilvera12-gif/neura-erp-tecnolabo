@@ -3,6 +3,10 @@ import { getTenantSupabaseFromAuth } from "@/lib/supabase/tenant-api";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { API_ERRORS } from "@/lib/api/errors";
 import { anularDevolucion } from "@/lib/devoluciones/server/devoluciones-pg";
+import {
+  buildSifenCancelacionPreview,
+  normalizePlazoCancelacionHoras,
+} from "@/lib/sifen/sifen-cancelacion-rules";
 import { fetchDataSchemaForEmpresaId } from "@/lib/supabase/empresa-data-schema";
 
 /**
@@ -77,6 +81,67 @@ export async function POST(
         errorResponse("No se puede anular: la caja de esta venta ya está cerrada."),
         { status: 400 }
       );
+    }
+
+    // 2a) Validar estado fiscal (SIFEN) ANTES de revertir nada: si la factura electrónica
+    // sigue vigente en SET, no se puede anular la venta como si nada. Estado comercial
+    // (venta) y estado fiscal (DE) se mantienen separados.
+    const { data: facts, error: eF } = await sb
+      .from("facturas")
+      .select("id, estado")
+      .eq("empresa_id", empresaId)
+      .eq("venta_id", ventaId);
+    if (eF) throw new Error(eF.message);
+    const factIds = (facts ?? []).map((f) => String(f.id));
+    if (factIds.length > 0) {
+      const { data: fes, error: eFe } = await sb
+        .from("factura_electronica")
+        .select("factura_id, estado_sifen, sifen_aprobado_at, sifen_cancelado_at")
+        .eq("empresa_id", empresaId)
+        .in("factura_id", factIds);
+      if (eFe) throw new Error(eFe.message);
+      const estadoFact = new Map((facts ?? []).map((f) => [String(f.id), String(f.estado ?? "")]));
+      let plazoHoras = 48;
+      const { data: cfg } = await sb
+        .from("empresa_sifen_config")
+        .select("sifen_plazo_cancelacion_horas")
+        .eq("empresa_id", empresaId)
+        .maybeSingle();
+      plazoHoras = normalizePlazoCancelacionHoras(
+        (cfg as { sifen_plazo_cancelacion_horas?: unknown } | null)?.sifen_plazo_cancelacion_horas
+      );
+      for (const fe of fes ?? []) {
+        const est = String(fe.estado_sifen ?? "").trim();
+        const fEst = estadoFact.get(String(fe.factura_id)) ?? "";
+        // Ya cancelada en SET, o corregida/anulada con Nota de Crédito: fiscalmente resuelta.
+        if (est === "cancelado" || fe.sifen_cancelado_at || fEst === "Anulado" || fEst === "Corregida NC") continue;
+        if (est === "enviado") {
+          return NextResponse.json(
+            errorResponse(
+              "No se puede anular la venta: la factura electrónica fue enviada a SIFEN y aún no hay respuesta del SET. Consulte el lote y reintente."
+            ),
+            { status: 409 }
+          );
+        }
+        if (est !== "aprobado") continue; // borrador/generado/rechazado: no está vigente en SET
+        const { count } = await sb
+          .from("pagos")
+          .select("id", { count: "exact", head: true })
+          .eq("factura_id", fe.factura_id)
+          .eq("empresa_id", empresaId);
+        const prev = buildSifenCancelacionPreview({
+          estadoSifen: est,
+          sifenAprobadoAtIso: fe.sifen_aprobado_at ?? null,
+          sifenCanceladoAtIso: null,
+          plazoHoras,
+          pagosCount: count ?? 0,
+          nowMs: Date.now(),
+        });
+        const msg = prev.puede_cancelar
+          ? "No se puede anular la venta: su factura electrónica sigue APROBADA y vigente en SIFEN. Primero cancele el documento electrónico ante el SET desde la factura (botón «Cancelar documento electrónico»); cuando el SET lo confirme, anule la venta."
+          : `No se puede anular la venta: su factura electrónica sigue APROBADA y vigente en SIFEN y ya no puede cancelarse (${prev.motivo_bloqueo ?? "plazo vencido"}). Requiere emitir una Nota de Crédito desde la factura.`;
+        return NextResponse.json(errorResponse(msg), { status: 409 });
+      }
     }
 
     // 2b) Si la venta tiene devoluciones confirmadas, anularlas primero (cascada).
