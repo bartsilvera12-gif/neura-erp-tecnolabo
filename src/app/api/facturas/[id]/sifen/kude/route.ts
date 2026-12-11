@@ -71,9 +71,10 @@ export async function GET(
 
     const estadoSifen = String(feRow.estado_sifen);
     const anulada = estadoSifen === "cancelado" || String(fac.estado ?? "") === "Anulado";
-    if (estadoSifen !== "aprobado" && !anulada) {
+    // Con el envío a la SET al final del día, se imprime desde que está firmada.
+    if (!["firmado", "enviado", "en_proceso", "aprobado"].includes(estadoSifen) && !anulada) {
       return NextResponse.json(
-        errorResponse("El KuDE solo está disponible con SIFEN en estado «aprobado» o con la factura anulada."),
+        errorResponse("El KuDE está disponible desde que la factura está firmada o con la factura anulada."),
         { status: 403 }
       );
     }
