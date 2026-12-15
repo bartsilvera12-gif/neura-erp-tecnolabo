@@ -115,6 +115,16 @@ export async function POST(
         const fEst = estadoFact.get(String(fe.factura_id)) ?? "";
         // Ya cancelada en SET, o corregida/anulada con Nota de Crédito: fiscalmente resuelta.
         if (est === "cancelado" || fe.sifen_cancelado_at || fEst === "Anulado" || fEst === "Corregida NC") continue;
+        // Firmada (ya impresa, con CDC) o con envío fallido: el envío diario la manda sola a
+        // la SET. Anular la venta ahora dejaría la factura aprobada en SIFEN (ticket #1074).
+        if (est === "firmado" || est === "error_envio") {
+          return NextResponse.json(
+            errorResponse(
+              "No se puede anular la venta: su factura electrónica ya está firmada y se envía sola a la SET. Envíela ahora desde la factura («Enviar ahora a la SET»), luego use «Cancelar documento electrónico» y recién después anule la venta."
+            ),
+            { status: 409 }
+          );
+        }
         if (est === "enviado") {
           return NextResponse.json(
             errorResponse(

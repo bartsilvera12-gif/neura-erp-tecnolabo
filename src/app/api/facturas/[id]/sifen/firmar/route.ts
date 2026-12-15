@@ -17,6 +17,7 @@ import { extractKeyAndCertFromP12, signSifenDocumentoXml } from "@/lib/sifen/sig
 import { SIFEN_TEST_CSC_GENERICO } from "@/lib/sifen/sifen-ambiente-test";
 import { resolverIdCsc } from "@/lib/sifen/sifen-id-csc";
 import { parseAmbiente } from "@/lib/sifen/config-validation";
+import { ventaAnuladaDeFactura } from "@/lib/sifen/venta-anulada-guard";
 import type {
   FacturaElectronicaDTO,
   SifenApiFirmarDetalle,
@@ -71,6 +72,14 @@ export async function POST(
     if (ESTADOS_BLOQUEADOS_FIRMAR.has(String(feRow.estado_sifen))) {
       return NextResponse.json(
         errorResponse(`No se puede firmar: el documento está en estado "${feRow.estado_sifen}".`),
+        { status: 409 }
+      );
+    }
+
+    const ventaAnulada = await ventaAnuladaDeFactura(supabase, auth.empresa_id, fid);
+    if (ventaAnulada) {
+      return NextResponse.json(
+        errorResponse(`No se puede firmar: ${ventaAnulada} está anulada.`),
         { status: 409 }
       );
     }

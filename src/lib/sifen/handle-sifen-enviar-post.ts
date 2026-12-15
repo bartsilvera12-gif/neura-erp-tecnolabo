@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { UsuarioConEmpresa } from "@/lib/middleware/auth";
 import type { AppSupabaseClient } from "@/lib/supabase/schema";
+import { ventaAnuladaDeFactura } from "@/lib/sifen/venta-anulada-guard";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { decryptSecret } from "@/lib/sifen/security";
 import { enviarLoteSifen, type RecibeLoteRespuestaParsed } from "@/lib/sifen/enviar-lote-sifen-test";
@@ -93,6 +94,17 @@ export async function handleSifenEnviarPost(
     return NextResponse.json(
       errorResponse(
         `Solo se puede enviar a SET con estado "firmado" (o reintentar desde "error_envio"). Estado actual: "${estadoActual}".`
+      ),
+      { status: 409 }
+    );
+  }
+
+  // Venta anulada: el documento no se manda (también lo saltea el envío diario).
+  const ventaAnulada = await ventaAnuladaDeFactura(supabase, auth.empresa_id, fid);
+  if (ventaAnulada) {
+    return NextResponse.json(
+      errorResponse(
+        `No se envía a la SET: ${ventaAnulada} está anulada. Un documento de una venta anulada no debe quedar vigente en SIFEN.`
       ),
       { status: 409 }
     );
