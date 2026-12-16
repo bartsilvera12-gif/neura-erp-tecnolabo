@@ -152,7 +152,7 @@ export async function loadValidatedNotaCreditoSifenPayload(
   const [clienteRes, configRes] = await Promise.all([
     supabase
       .from("clientes")
-      .select("id, empresa, nombre_contacto, nombre, ruc, documento, direccion, telefono, email, sifen_num_casa_de")
+      .select("id, empresa, nombre_factura, nombre_contacto, nombre, ruc, documento, direccion, telefono, email, sifen_num_casa_de")
       .eq("id", clienteId)
       .eq("empresa_id", empresaId)
       .maybeSingle(),
@@ -189,10 +189,12 @@ export async function loadValidatedNotaCreditoSifenPayload(
     };
   }
 
+  // Mismo orden que la factura (build-payload.ts): la NC debe heredar la razón social del receptor.
   const nombreRec =
+    String(cli.nombre_factura ?? "").trim() ||
+    String(cli.empresa ?? "").trim() ||
     String(cli.nombre_contacto ?? "").trim() ||
     String(cli.nombre ?? "").trim() ||
-    String(cli.empresa ?? "").trim() ||
     "Receptor";
 
   const fx = vOrigen.fiscal;
